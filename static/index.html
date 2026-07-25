@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PowerTrace Dashboard</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* CSS Custom Properties - Light Mode */
+        :root {
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 2px 8px rgba(0,0,0,0.08);
+            --normal: #22c55e;
+            --anomaly: #ef4444;
+            --critical: #f59e0b;
+            --unknown: #6b7280;
+            --primary: #3b82f6;
+        }
+
+        /* Dark Mode */
+        [data-theme="dark"] {
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --shadow: 0 2px 8px rgba(0,0,0,0.4);
+        }
+
+        /* Reset & Base */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            transition: background 0.3s ease, color 0.3s ease;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .logo-icon {
+            font-size: 2rem;
+        }
+
+        .subtitle {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-left: 0.5rem;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .theme-toggle {
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.5rem 0.75rem;
+            cursor: pointer;
+            color: var(--text);
+            font-size: 1.2rem;
+            transition: all 0.2s ease;
+        }
+
+        .theme-toggle:hover {
+            background: var(--border);
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .conn-dot {
+            width: 10px;
+            height: 10px;
+            background: var(--normal);
+            display: inline-block;
+            border-radius: 50%;
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* Status Banner */
+        .status-banner {
+            border-radius: 16px;
+            padding: 2rem;
+            text-align: center;
+            margin-bottom: 2rem;
+            transition: all 0.5s ease;
+            background: var(--card-bg);
+            border: 2px solid var(--border);
+        }
+
+        .status-banner.status-normal {
+            background: #dcfce7;
+            border-color: var(--normal);
+        }
+
+        .status-banner.status-anomaly {
+            background: #fee2e2;
+            border-color: var(--anomaly);
+            animation: pulse 1.5s infinite;
+        }
+
+        .status-banner.status-critical {
+            background: #fef3c7;
+            border-color: var(--critical);
+            animation: pulse 0.8s infinite;
+        }
+
+        [data-theme="dark"] .status-banner.status-normal {
+            background: #14532d;
+        }
+
+        [data-theme="dark"] .status-banner.status-anomaly {
+            background: #7f1d1d;
+        }
+
+        [data-theme="dark"] .status-banner.status-critical {
+            background: #78350f;
+        }
+
+        .status-icon {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-text {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .status-sub {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.6;
+            }
+        }
+
+        /* Metrics Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .metric-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: var(--shadow);
+        }
+
+        .metric-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+        }
+
+        .metric-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--text);
+            line-height: 1.2;
+        }
+
+        .metric-unit {
+            font-size: 1rem;
+            color: var(--text-muted);
+            margin-left: 4px;
+        }
+
+        .metric-label {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+        }
+
+        /* Graph Section */
+        .graph-section {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow);
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        /* Anomaly Score Section */
+        .score-section {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow);
+        }
+
+        .score-label {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text);
+        }
+
+        .score-bar-container {
+            height: 12px;
+            background: var(--border);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 0.75rem;
+        }
+
+        .score-bar {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.5s ease;
+            background: var(--primary);
+        }
+
+        .score-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .score-note {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 1.5rem;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            margin-top: 2rem;
+            border-top: 1px solid var(--border);
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .header {
+                flex-direction: column;
+                gap: 1rem;
+                padding: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .metric-value {
+                font-size: 1.8rem;
+            }
+
+            .status-text {
+                font-size: 1.5rem;
+            }
+
+            .logo {
+                font-size: 1.4rem;
+            }
+
+            .subtitle {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-left">
+            <span class="logo-icon">⚡</span>
+            <span class="logo">PowerTrace</span>
+            <span class="subtitle">Smart Anomaly Detector & Monitor</span>
+        </div>
+        <div class="header-right">
+            <button class="theme-toggle" id="themeToggle">🌙</button>
+            <div class="connection-status">
+                <span class="conn-dot" id="connDot"></span>
+                <span id="connText">Connected</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="container">
+        <!-- Status Banner -->
+        <div class="status-banner" id="statusBanner">
+            <div class="status-icon" id="statusIcon">❓</div>
+            <div class="status-text" id="statusText">STATUS UNKNOWN</div>
+            <div class="status-sub" id="statusSub">Waiting for sensor data...</div>
+        </div>
+
+        <!-- Metrics Grid -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-icon">⚡</div>
+                <div>
+                    <span class="metric-value" id="voltageVal">0.00</span>
+                    <span class="metric-unit">V</span>
+                </div>
+                <div class="metric-label">Voltage</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon">〜</div>
+                <div>
+                    <span class="metric-value" id="currentVal">0.00</span>
+                    <span class="metric-unit">A</span>
+                </div>
+                <div class="metric-label">Current</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon">💡</div>
+                <div>
+                    <span class="metric-value" id="powerVal">0.00</span>
+                    <span class="metric-unit">W</span>
+                </div>
+                <div class="metric-label">Power</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon">💰</div>
+                <div>
+                    <span class="metric-value" id="billVal">0.00</span>
+                    <span class="metric-unit">₹</span>
+                </div>
+                <div class="metric-label">Est. Bill</div>
+            </div>
+        </div>
+
+        <!-- Graph Section -->
+        <div class="graph-section">
+            <div class="section-title">Power Consumption History</div>
+            <div class="chart-container">
+                <canvas id="powerChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Anomaly Score Section -->
+        <div class="score-section">
+            <div class="score-label">Anomaly Score</div>
+            <div class="score-bar-container">
+                <div class="score-bar" id="scoreBar" style="width: 0%;"></div>
+            </div>
+            <div class="score-value" id="scoreValue">0.0000</div>
+            <div class="score-note">Score below 0.08 indicates anomaly</div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        PowerTrace &copy; 2026 | Live Monitoring System
+    </footer>
+
+    <script>
+        // ===== PART 1: THEME TOGGLE =====
+        const themeToggle = document.getElementById('themeToggle');
+
+        function applyTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+        }
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem('powertrace-theme');
+            if (savedTheme) {
+                applyTheme(savedTheme);
+            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                applyTheme('dark');
+            } else {
+                applyTheme('light');
+            }
+        }
+
+        themeToggle.addEventListener('click', function() {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('powertrace-theme', newTheme);
+            applyTheme(newTheme);
+            updateChartTheme();
+        });
+
+        initTheme();
+
+        // ===== PART 2: CHART INITIALIZATION =====
+        const ctx = document.getElementById('powerChart').getContext('2d');
+
+        function getThemeColor(varName) {
+            return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+        }
+
+        let powerChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Power (W)',
+                    data: [],
+                    borderColor: '#22c55e',
+                    backgroundColor: 'rgba(34,197,94,0.15)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.parsed.y + ' W';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: 'rgba(0,0,0,0.05)'
+                        },
+                        ticks: {
+                            color: getThemeColor('--text-muted')
+                        }
+                    },
+                    y: {
+                        grid: {
+                            color: 'rgba(0,0,0,0.05)'
+                        },
+                        ticks: {
+                            color: getThemeColor('--text-muted')
+                        },
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Power (W)'
+                        }
+                    }
+                }
+            }
+        });
+
+        // ===== PART 3: UPDATE STATUS BANNER =====
+        const statusBanner = document.getElementById('statusBanner');
+        const statusIcon = document.getElementById('statusIcon');
+        const statusText = document.getElementById('statusText');
+        const statusSub = document.getElementById('statusSub');
+
+        function updateStatusBanner(status, deviceId, timestamp) {
+            statusBanner.classList.remove('status-normal', 'status-anomaly', 'status-critical');
+
+            if (status === 'NORMAL') {
+                statusBanner.classList.add('status-normal');
+                statusIcon.textContent = '✓';
+                statusText.textContent = 'System Normal';
+                statusText.style.color = '#22c55e';
+            } else if (status === 'ANOMALY') {
+                statusBanner.classList.add('status-anomaly');
+                statusIcon.textContent = '⚠️';
+                statusText.textContent = 'Anomaly Detected';
+                statusText.style.color = '#ef4444';
+            } else if (status === 'CRITICAL') {
+                statusBanner.classList.add('status-critical');
+                statusIcon.textContent = '🚨';
+                statusText.textContent = 'Critical Alert';
+                statusText.style.color = '#f59e0b';
+            } else {
+                statusIcon.textContent = '❓';
+                statusText.textContent = 'Waiting for Data';
+                statusText.style.color = '';
+            }
+
+            const timeStr = timestamp ? timestamp.slice(11, 19) : '--:--:--';
+            const device = deviceId || 'unknown';
+            statusSub.textContent = `Device: ${device} | Last update: ${timeStr}`;
+        }
+
+        // ===== PART 4: UPDATE METRIC CARDS =====
+        const voltageVal = document.getElementById('voltageVal');
+        const currentVal = document.getElementById('currentVal');
+        const powerVal = document.getElementById('powerVal');
+        const billVal = document.getElementById('billVal');
+
+        function updateMetrics(data) {
+            const voltage = data.voltage_V ?? 0;
+            const current = data.current_A ?? 0;
+            const power = data.power_W ?? 0;
+
+            voltageVal.textContent = voltage.toFixed(1);
+            currentVal.textContent = current.toFixed(2);
+            powerVal.textContent = power.toFixed(1);
+
+            const bill = (power / 1000) * 24 * 30 * 6;
+            billVal.textContent = Math.round(bill);
+        }
+
+        // ===== PART 5: UPDATE ANOMALY SCORE BAR =====
+        const scoreBar = document.getElementById('scoreBar');
+        const scoreValue = document.getElementById('scoreValue');
+
+        function updateScoreBar(score) {
+            const s = score ?? 0;
+            scoreValue.textContent = s.toFixed(4);
+
+            let percentage = ((s + 0.5) / 1.0) * 100;
+            percentage = Math.max(0, Math.min(100, percentage));
+
+            scoreBar.style.width = percentage + '%';
+
+            if (s >= 0.08) {
+                scoreBar.style.background = '#22c55e';
+            } else if (s >= 0.04) {
+                scoreBar.style.background = '#eab308';
+            } else {
+                scoreBar.style.background = '#ef4444';
+            }
+        }
+
+        // ===== PART 6: UPDATE CHART =====
+        function updateChart(history) {
+            if (!history || history.length === 0) return;
+
+            const labels = history.map(h => h.timestamp ? h.timestamp.slice(11, 16) : '');
+            const data = history.map(h => h.power_W ?? 0);
+
+            powerChart.data.labels = labels;
+            powerChart.data.datasets[0].data = data;
+
+            const latest = history[history.length - 1];
+            const latestStatus = latest ? latest.status : 'UNKNOWN';
+
+            if (latestStatus === 'NORMAL') {
+                powerChart.data.datasets[0].borderColor = '#22c55e';
+                powerChart.data.datasets[0].backgroundColor = 'rgba(34,197,94,0.15)';
+            } else if (latestStatus === 'ANOMALY') {
+                powerChart.data.datasets[0].borderColor = '#ef4444';
+                powerChart.data.datasets[0].backgroundColor = 'rgba(239,68,68,0.15)';
+            } else if (latestStatus === 'CRITICAL') {
+                powerChart.data.datasets[0].borderColor = '#f59e0b';
+                powerChart.data.datasets[0].backgroundColor = 'rgba(245,158,11,0.15)';
+            }
+
+            powerChart.update();
+        }
+
+        // ===== PART 7: CONNECTION STATUS =====
+        const connDot = document.getElementById('connDot');
+        const connText = document.getElementById('connText');
+        let failCount = 0;
+
+        function setConnected(isConnected) {
+            if (isConnected) {
+                connDot.style.background = '#22c55e';
+                connText.textContent = 'Connected';
+            } else {
+                connDot.style.background = '#ef4444';
+                connText.textContent = 'Connection lost — retrying...';
+            }
+        }
+
+        // ===== PART 8: MAIN FETCH FUNCTION =====
+        async function fetchData() {
+            try {
+                const [statusRes, historyRes] = await Promise.all([
+                    fetch('/status', { headers: { 'ngrok-skip-browser-warning': 'true' } }),
+                    fetch('/history', { headers: { 'ngrok-skip-browser-warning': 'true' } })
+                ]);
+
+                const statusData = await statusRes.json();
+                const historyData = await historyRes.json();
+
+                updateStatusBanner(statusData.status, statusData.device_id, statusData.timestamp);
+                updateMetrics(statusData);
+                updateScoreBar(statusData.anomaly_score);
+                updateChart(historyData.history);
+
+                failCount = 0;
+                setConnected(true);
+            } catch (error) {
+                failCount++;
+                if (failCount >= 3) {
+                    setConnected(false);
+                }
+            }
+        }
+
+        // ===== PART 9: AUTO REFRESH =====
+        fetchData();
+        setInterval(fetchData, 10000);
+
+        // ===== PART 10: CHART THEME UPDATE ON TOGGLE =====
+        function updateChartTheme() {
+            const textMuted = getThemeColor('--text-muted');
+            powerChart.options.scales.x.ticks.color = textMuted;
+            powerChart.options.scales.y.ticks.color = textMuted;
+            powerChart.update();
+        }
+    </script>
+</body>
+</html>

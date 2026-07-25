@@ -1,0 +1,23 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# ML model binaries
+models/saved/*.joblib
+models/saved/*.pkl
+
+# Large dataset
+data/raw/household_power_consumption.csv
+
+# ngrok binary
+ngrok.exe
+
+# Environment secrets
+.env
+
+# VS Code
+.vscode/
+
+# Logs
+*.log
