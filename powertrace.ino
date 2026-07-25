@@ -1,6 +1,7 @@
 /*
  * PowerTrace - IoT Electricity Monitoring System
  * ESP32 Firmware
+ * Security Hardened Edition
  */
 
 // ==================== INCLUDES ====================
@@ -13,7 +14,12 @@
 #include "EmonLib.h"
 
 // ==================== CONFIGURATION ====================
-#define SERVER_URL "https://unconcludable-almightily-kristine.ngrok-free.dev/predict"
+// SECURITY NOTE: Replace SERVER_URL with your production PowerTrace API endpoint URL.
+// Do NOT commit production credentials or specific tunnel domain names to source control.
+#ifndef SERVER_URL
+#define SERVER_URL "http://192.168.1.100:8000/predict"
+#endif
+
 #define DEVICE_ID "esp32_home_01"
 
 // Calibration values - CONFIRMED WORKING
@@ -82,7 +88,7 @@ void sendToAPI() {
   HTTPClient http;
   http.begin(SERVER_URL);
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("ngrok-skip-browser-warning", "true");
+  http.setTimeout(5000); // 5-second connection timeout
 
   int httpCode = http.POST(json);
   http.end();
@@ -214,9 +220,8 @@ void loop() {
   if (now - lastDisplayMillis >= DISPLAY_INTERVAL) {
     lastDisplayMillis = now;
 
-    // Full VI calculation (blocks for ~2 seconds)
+    // Full VI calculation
     emon.calcVI(40, 2000);
-    
 
     float displayIrms = emon.Irms;
     float displayPower = emon.apparentPower;

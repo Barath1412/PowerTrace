@@ -1,23 +1,31 @@
-# Python cache
+# Python cache & compiled files
 __pycache__/
 *.pyc
 *.pyo
+*.pyd
 
-# ML model binaries
+# ML model binaries & checkpoints
 models/saved/*.joblib
 models/saved/*.pkl
 
-# Large dataset
+# Data & logs
 data/raw/household_power_consumption.csv
-
-# ngrok binary
-ngrok.exe
-
-# Environment secrets
-.env
-
-# VS Code
-.vscode/
-
-# Logs
+data/raw/synthetic_data.csv
 *.log
+anomalies.log
+
+# Environment secrets & local config
+.env
+.env.local
+.env.*.local
+*.env
+
+# IDEs & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Executables & Binaries
+ngrok.exe
+*.exe

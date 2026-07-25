@@ -8,6 +8,7 @@ import time
 # Ensure imports work from project root
 import sys
 sys.path.append(os.getcwd())
+from config import settings, logger
 from modules.preprocessing import DataPreprocessor
 from modules.features import FeatureEngineer
 from modules.thresholding import ThresholdOptimizer
@@ -86,9 +87,8 @@ class AnomalyDetector:
         # Score
         scores = self.to.calculate_scores(self.model, X_scaled)
         
-        # Threshold (hardcoded or loaded)
-        # Optimized for Recall under 5% FPR constraint
-        threshold = 0.08
+        # Threshold loaded from centralized settings
+        threshold = settings.ANOMALY_SCORE_THRESHOLD
         
         raw_anomalies, _ = self.to.apply_threshold(scores, threshold)
         

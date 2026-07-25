@@ -11,6 +11,7 @@ from collections import deque
 
 # Add project root to path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from config import settings
 from modules.features import FeatureEngineer
 
 class LiveDashboard:
@@ -84,7 +85,7 @@ class LiveDashboard:
             X_scaled = self.scaler.transform(feat_vector)
             
             score = self.model.decision_function(X_scaled)[0]
-            threshold = 0.08 # Optimized threshold
+            threshold = settings.ANOMALY_SCORE_THRESHOLD
             
             is_anom = score < threshold
             
