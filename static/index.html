@@ -1,38 +1,82 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PowerTrace Dashboard</title>
+    <title>PowerTrace | Real-Time Anomaly Detection Dashboard</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        /* CSS Custom Properties - Light Mode */
+        /* ==========================================
+           CSS DESIGN SYSTEM & CUSTOM PROPERTIES
+           ========================================== */
         :root {
-            --bg: #f8fafc;
-            --card-bg: #ffffff;
-            --text: #0f172a;
+            --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+
+            /* Light Theme Tokens */
+            --bg-gradient: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            --card-bg: rgba(255, 255, 255, 0.85);
+            --card-border: rgba(226, 232, 240, 0.8);
+            --card-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05), 0 4px 12px -2px rgba(0, 0, 0, 0.03);
+            --text-main: #0f172a;
             --text-muted: #64748b;
-            --border: #e2e8f0;
-            --shadow: 0 2px 8px rgba(0,0,0,0.08);
-            --normal: #22c55e;
+            --text-sub: #94a3b8;
+            --header-bg: rgba(255, 255, 255, 0.8);
+            
+            /* Status Colors */
+            --normal: #10b981;
+            --normal-glow: rgba(16, 185, 129, 0.25);
+            --normal-bg: rgba(16, 185, 129, 0.08);
             --anomaly: #ef4444;
+            --anomaly-glow: rgba(239, 68, 68, 0.25);
+            --anomaly-bg: rgba(239, 68, 68, 0.08);
             --critical: #f59e0b;
-            --unknown: #6b7280;
+            --critical-glow: rgba(245, 158, 11, 0.25);
+            --critical-bg: rgba(245, 158, 11, 0.08);
             --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.25);
+
+            --metric-bg: rgba(248, 250, 252, 0.9);
+            --metric-border: rgba(226, 232, 240, 0.6);
+            --table-header: rgba(241, 245, 249, 0.8);
+            --table-row-hover: rgba(241, 245, 249, 0.5);
         }
 
-        /* Dark Mode */
+        /* Dark Theme Tokens */
         [data-theme="dark"] {
-            --bg: #0f172a;
-            --card-bg: #1e293b;
-            --text: #f1f5f9;
+            --bg-gradient: radial-gradient(circle at 50% 0%, #1e293b 0%, #0f172a 60%, #090d16 100%);
+            --card-bg: rgba(18, 24, 38, 0.75);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --card-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.4), 0 5px 15px -3px rgba(0, 0, 0, 0.3);
+            --text-main: #f8fafc;
             --text-muted: #94a3b8;
-            --border: #334155;
-            --shadow: 0 2px 8px rgba(0,0,0,0.4);
+            --text-sub: #64748b;
+            --header-bg: rgba(15, 23, 42, 0.8);
+
+            --normal: #10b981;
+            --normal-glow: rgba(16, 185, 129, 0.35);
+            --normal-bg: rgba(16, 185, 129, 0.12);
+            --anomaly: #f87171;
+            --anomaly-glow: rgba(248, 113, 113, 0.4);
+            --anomaly-bg: rgba(239, 68, 68, 0.15);
+            --critical: #fbbf24;
+            --critical-glow: rgba(251, 191, 36, 0.4);
+            --critical-bg: rgba(245, 158, 11, 0.15);
+            --primary: #60a5fa;
+
+            --metric-bg: rgba(30, 41, 59, 0.5);
+            --metric-border: rgba(255, 255, 255, 0.05);
+            --table-header: rgba(30, 41, 59, 0.8);
+            --table-row-hover: rgba(30, 41, 59, 0.4);
         }
 
-        /* Reset & Base */
+        /* Reset & Base Styles */
         * {
             margin: 0;
             padding: 0;
@@ -40,399 +84,798 @@
         }
 
         body {
-            background: var(--bg);
-            color: var(--text);
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            transition: background 0.3s ease, color 0.3s ease;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-main);
+            font-family: var(--font-sans);
             min-height: 100vh;
+            transition: background 0.4s ease, color 0.4s ease;
+            overflow-x: hidden;
         }
 
-        /* Header */
+        /* Ambient Background Light Orbs */
+        .ambient-glow {
+            position: fixed;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 1000px;
+            height: 400px;
+            background: radial-gradient(ellipse at top, rgba(59, 130, 246, 0.12) 0%, rgba(139, 92, 246, 0.05) 50%, transparent 80%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Header Bar */
         .header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 1rem 2rem;
-            border-bottom: 1px solid var(--border);
+            padding: 1.25rem 2.5rem;
+            border-bottom: 1px solid var(--card-border);
             position: sticky;
             top: 0;
-            background: var(--card-bg);
-            backdrop-filter: blur(10px);
+            background: var(--header-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
             z-index: 100;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
         }
 
         .header-left {
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.85rem;
         }
 
-        .logo {
-            font-size: 1.8rem;
-            font-weight: 700;
-            color: var(--text);
+        .logo-box {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2));
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.2);
         }
 
         .logo-icon {
-            font-size: 2rem;
+            font-size: 1.5rem;
+            animation: pulse-bolt 2s infinite ease-in-out;
+        }
+
+        @keyframes pulse-bolt {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 2px rgba(251, 191, 36, 0.5)); }
+            50% { transform: scale(1.1); filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.8)); }
+        }
+
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, var(--text-main) 30%, var(--primary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
 
         .subtitle {
-            font-size: 0.85rem;
+            font-size: 0.78rem;
+            font-weight: 500;
             color: var(--text-muted);
-            margin-left: 0.5rem;
+            letter-spacing: 0.02em;
         }
 
         .header-right {
             display: flex;
             align-items: center;
-            gap: 1rem;
+            gap: 1.25rem;
+        }
+
+        .connection-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0.45rem 0.9rem;
+            border-radius: 9999px;
+            background: var(--metric-bg);
+            border: 1px solid var(--card-border);
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            backdrop-filter: blur(8px);
+            transition: all 0.3s ease;
+        }
+
+        .conn-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--critical);
+            box-shadow: 0 0 10px var(--critical);
+            transition: background 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .conn-dot.pulse {
+            animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
         }
 
         .theme-toggle {
-            background: none;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 0.5rem 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--metric-bg);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            font-size: 1.1rem;
             cursor: pointer;
-            color: var(--text);
-            font-size: 1.2rem;
             transition: all 0.2s ease;
         }
 
         .theme-toggle:hover {
-            background: var(--border);
+            transform: translateY(-2px);
+            border-color: var(--primary);
+            box-shadow: 0 4px 12px var(--primary-glow);
         }
 
-        .connection-status {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.9rem;
-            color: var(--text-muted);
-        }
-
-        .conn-dot {
-            width: 10px;
-            height: 10px;
-            background: var(--normal);
-            display: inline-block;
-            border-radius: 50%;
-        }
-
-        /* Main Container */
+        /* Main Layout Container */
         .container {
-            max-width: 1200px;
+            max-width: 1280px;
             margin: 0 auto;
             padding: 2rem;
+            position: relative;
+            z-index: 1;
         }
 
-        /* Status Banner */
+        /* Status Hero Banner */
         .status-banner {
-            border-radius: 16px;
-            padding: 2rem;
-            text-align: center;
+            border-radius: 20px;
+            padding: 2.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1.75rem;
             margin-bottom: 2rem;
-            transition: all 0.5s ease;
             background: var(--card-bg);
-            border: 2px solid var(--border);
+            border: 1px solid var(--card-border);
+            box-shadow: var(--card-shadow);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .status-banner::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 6px;
+            height: 100%;
+            background: var(--primary);
+            transition: background 0.5s ease;
         }
 
         .status-banner.status-normal {
-            background: #dcfce7;
-            border-color: var(--normal);
+            border-color: rgba(16, 185, 129, 0.3);
+            background: linear-gradient(135deg, var(--card-bg) 70%, var(--normal-bg) 100%);
         }
+        .status-banner.status-normal::before { background: var(--normal); box-shadow: 0 0 12px var(--normal); }
 
         .status-banner.status-anomaly {
-            background: #fee2e2;
-            border-color: var(--anomaly);
-            animation: pulse 1.5s infinite;
+            border-color: rgba(239, 68, 68, 0.4);
+            background: linear-gradient(135deg, var(--card-bg) 70%, var(--anomaly-bg) 100%);
+            animation: alert-glow 2s infinite ease-in-out;
         }
+        .status-banner.status-anomaly::before { background: var(--anomaly); box-shadow: 0 0 12px var(--anomaly); }
 
         .status-banner.status-critical {
-            background: #fef3c7;
-            border-color: var(--critical);
-            animation: pulse 0.8s infinite;
+            border-color: rgba(245, 158, 11, 0.4);
+            background: linear-gradient(135deg, var(--card-bg) 70%, var(--critical-bg) 100%);
+            animation: alert-glow 1.2s infinite ease-in-out;
+        }
+        .status-banner.status-critical::before { background: var(--critical); box-shadow: 0 0 12px var(--critical); }
+
+        @keyframes alert-glow {
+            0%, 100% { box-shadow: var(--card-shadow); }
+            50% { box-shadow: 0 10px 40px rgba(239, 68, 68, 0.25); }
         }
 
-        [data-theme="dark"] .status-banner.status-normal {
-            background: #14532d;
+        .status-icon-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 68px;
+            height: 68px;
+            border-radius: 18px;
+            background: var(--metric-bg);
+            border: 1px solid var(--card-border);
+            font-size: 2.2rem;
+            flex-shrink: 0;
+            box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.1);
         }
 
-        [data-theme="dark"] .status-banner.status-anomaly {
-            background: #7f1d1d;
+        .status-details {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
         }
 
-        [data-theme="dark"] .status-banner.status-critical {
-            background: #78350f;
-        }
-
-        .status-icon {
-            font-size: 3rem;
-            margin-bottom: 0.5rem;
-        }
-
-        .status-text {
-            font-size: 2rem;
+        .status-header-tag {
+            font-size: 0.75rem;
             font-weight: 700;
-            margin-bottom: 0.25rem;
-        }
-
-        .status-sub {
-            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
             color: var(--text-muted);
         }
 
-        @keyframes pulse {
-            0%, 100% {
-                opacity: 1;
-            }
-            50% {
-                opacity: 0.6;
-            }
+        .status-text {
+            font-size: 1.85rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--text-main);
+            transition: color 0.3s ease;
+        }
+
+        .status-sub {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
         }
 
         /* Metrics Grid */
         .metrics-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1rem;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.25rem;
             margin-bottom: 2rem;
         }
 
         .metric-card {
             background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
             padding: 1.5rem;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-            box-shadow: var(--shadow);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: var(--card-shadow);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
         }
 
         .metric-card:hover {
             transform: translateY(-4px);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+            border-color: rgba(59, 130, 246, 0.3);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
         }
 
-        .metric-icon {
-            font-size: 1.5rem;
-            margin-bottom: 0.5rem;
+        .metric-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .metric-icon-badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            font-size: 1.25rem;
+            background: var(--metric-bg);
+            border: 1px solid var(--metric-border);
+        }
+
+        .metric-trend {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--normal);
+            font-family: var(--font-mono);
+        }
+
+        .metric-value-box {
+            display: flex;
+            align-items: baseline;
+            gap: 0.35rem;
         }
 
         .metric-value {
-            font-size: 2.5rem;
-            font-weight: 700;
-            color: var(--text);
-            line-height: 1.2;
+            font-size: 2.25rem;
+            font-weight: 800;
+            font-family: var(--font-mono);
+            letter-spacing: -0.03em;
+            color: var(--text-main);
+            line-height: 1.1;
         }
 
         .metric-unit {
             font-size: 1rem;
+            font-weight: 700;
             color: var(--text-muted);
-            margin-left: 4px;
         }
 
         .metric-label {
-            font-size: 0.9rem;
+            font-size: 0.85rem;
+            font-weight: 600;
             color: var(--text-muted);
-            margin-top: 0.5rem;
+            margin-top: 0.4rem;
         }
 
-        /* Graph Section */
-        .graph-section {
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 1.5rem;
+        /* Content Grid (Graph + Score Gauge) */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
             margin-bottom: 2rem;
-            box-shadow: var(--shadow);
+        }
+
+        @media (max-width: 992px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Glass Panel Base */
+        .panel {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 1.75rem;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: var(--card-shadow);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
         }
 
         .section-title {
             font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section-badge {
+            font-size: 0.75rem;
             font-weight: 600;
-            margin-bottom: 1rem;
-            color: var(--text);
+            padding: 0.25rem 0.6rem;
+            border-radius: 9999px;
+            background: var(--metric-bg);
+            border: 1px solid var(--metric-border);
+            color: var(--text-muted);
         }
 
         .chart-container {
             position: relative;
-            height: 300px;
+            height: 320px;
             width: 100%;
         }
 
-        /* Anomaly Score Section */
-        .score-section {
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 1.5rem;
-            margin-bottom: 2rem;
-            box-shadow: var(--shadow);
+        /* Anomaly Score Panel */
+        .score-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
 
-        .score-label {
-            font-size: 1.1rem;
+        .score-display-card {
+            background: var(--metric-bg);
+            border: 1px solid var(--metric-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            text-align: center;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .score-caption {
+            font-size: 0.8rem;
             font-weight: 600;
-            margin-bottom: 1rem;
-            color: var(--text);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .score-value {
+            font-size: 2.75rem;
+            font-weight: 800;
+            font-family: var(--font-mono);
+            letter-spacing: -0.03em;
+            color: var(--text-main);
+            line-height: 1;
+        }
+
+        .score-bar-wrapper {
+            margin-bottom: 1.25rem;
+        }
+
+        .score-bar-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+            font-family: var(--font-mono);
         }
 
         .score-bar-container {
-            height: 12px;
-            background: var(--border);
-            border-radius: 6px;
+            height: 14px;
+            background: rgba(148, 163, 184, 0.2);
+            border-radius: 9999px;
             overflow: hidden;
-            margin-bottom: 0.75rem;
+            position: relative;
+            padding: 2px;
         }
 
         .score-bar {
             height: 100%;
-            border-radius: 6px;
-            transition: width 0.5s ease;
+            border-radius: 9999px;
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1), background 0.4s ease;
             background: var(--primary);
+            box-shadow: 0 0 12px var(--primary-glow);
         }
 
-        .score-value {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--text);
+        .threshold-marker {
+            position: absolute;
+            top: 0;
+            left: 58%; /* Corresponding to score 0.08 on range [-0.5, 0.5] */
+            width: 2px;
+            height: 100%;
+            background: #ffffff;
+            box-shadow: 0 0 6px #ffffff;
+            z-index: 2;
         }
 
-        .score-note {
-            font-size: 0.85rem;
+        .score-info-box {
+            font-size: 0.82rem;
+            line-height: 1.4;
             color: var(--text-muted);
-            margin-top: 0.5rem;
+            background: var(--metric-bg);
+            border: 1px solid var(--metric-border);
+            border-radius: 12px;
+            padding: 0.85rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
         }
+
+        .score-info-icon {
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        /* Recent Activity Telemetry Table */
+        .history-section {
+            margin-bottom: 2rem;
+        }
+
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.88rem;
+        }
+
+        .history-table th {
+            background: var(--table-header);
+            color: var(--text-muted);
+            font-weight: 700;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .history-table td {
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid var(--card-border);
+            color: var(--text-main);
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+        }
+
+        .history-table tbody tr {
+            transition: background 0.2s ease;
+        }
+
+        .history-table tbody tr:hover {
+            background: var(--table-row-hover);
+        }
+
+        .pill-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0.25rem 0.65rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            font-family: var(--font-sans);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .pill-normal { background: rgba(16, 185, 129, 0.15); color: var(--normal); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .pill-anomaly { background: rgba(239, 68, 68, 0.15); color: var(--anomaly); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .pill-critical { background: rgba(245, 158, 11, 0.15); color: var(--critical); border: 1px solid rgba(245, 158, 11, 0.3); }
 
         /* Footer */
         .footer {
             text-align: center;
-            padding: 1.5rem;
-            color: var(--text-muted);
-            font-size: 0.8rem;
-            margin-top: 2rem;
-            border-top: 1px solid var(--border);
+            padding: 2rem;
+            color: var(--text-sub);
+            font-size: 0.82rem;
+            font-weight: 500;
+            border-top: 1px solid var(--card-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1280px;
+            margin: 0 auto;
         }
 
-        /* Responsive */
-        @media (max-width: 600px) {
+        .footer-link {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 768px) {
             .header {
+                padding: 1rem;
                 flex-direction: column;
                 gap: 1rem;
-                padding: 1rem;
+                align-items: flex-start;
             }
-
+            .header-right {
+                width: 100%;
+                justify-content: space-between;
+            }
             .container {
                 padding: 1rem;
             }
-
-            .metric-value {
-                font-size: 1.8rem;
+            .status-banner {
+                flex-direction: column;
+                text-align: center;
+                padding: 1.5rem;
             }
-
             .status-text {
                 font-size: 1.5rem;
             }
-
-            .logo {
-                font-size: 1.4rem;
+            .metric-value {
+                font-size: 1.85rem;
             }
-
-            .subtitle {
-                display: none;
+            .footer {
+                flex-direction: column;
+                gap: 0.75rem;
             }
         }
     </style>
 </head>
 <body>
-    <!-- Header -->
+    <!-- Background Ambient Glow -->
+    <div class="ambient-glow"></div>
+
+    <!-- Header Navigation -->
     <header class="header">
         <div class="header-left">
-            <span class="logo-icon">⚡</span>
-            <span class="logo">PowerTrace</span>
-            <span class="subtitle">Smart Anomaly Detector & Monitor</span>
+            <div class="logo-box">
+                <span class="logo-icon">⚡</span>
+            </div>
+            <div class="brand-text">
+                <span class="logo">PowerTrace</span>
+                <span class="subtitle">Smart Electricity Anomaly Monitor</span>
+            </div>
         </div>
         <div class="header-right">
-            <button class="theme-toggle" id="themeToggle">🌙</button>
-            <div class="connection-status">
+            <div class="connection-badge">
                 <span class="conn-dot" id="connDot"></span>
-                <span id="connText">Connected</span>
+                <span id="connText">Device Disconnected (No Telemetry)</span>
             </div>
+            <button class="theme-toggle" id="themeToggle" title="Toggle Light/Dark Theme">🌙</button>
         </div>
     </header>
 
-    <!-- Main Container -->
+    <!-- Main Content Container -->
     <main class="container">
-        <!-- Status Banner -->
+        <!-- Status Hero Banner -->
         <div class="status-banner" id="statusBanner">
-            <div class="status-icon" id="statusIcon">❓</div>
-            <div class="status-text" id="statusText">STATUS UNKNOWN</div>
-            <div class="status-sub" id="statusSub">Waiting for sensor data...</div>
+            <div class="status-icon-wrapper">
+                <span id="statusIcon">❓</span>
+            </div>
+            <div class="status-details">
+                <span class="status-header-tag">Live System Health</span>
+                <div class="status-text" id="statusText">SYSTEM STATUS UNKNOWN</div>
+                <div class="status-sub" id="statusSub">Initializing telemetry handshake...</div>
+            </div>
         </div>
 
         <!-- Metrics Grid -->
-        <div class="metrics-grid">
+        <section class="metrics-grid">
+            <!-- Voltage Card -->
             <div class="metric-card">
-                <div class="metric-icon">⚡</div>
-                <div>
-                    <span class="metric-value" id="voltageVal">0.00</span>
+                <div class="metric-top">
+                    <div class="metric-icon-badge" style="color: #3b82f6;">⚡</div>
+                    <span class="metric-trend">230V Nominal</span>
+                </div>
+                <div class="metric-value-box">
+                    <span class="metric-value" id="voltageVal">0.0</span>
                     <span class="metric-unit">V</span>
                 </div>
-                <div class="metric-label">Voltage</div>
+                <div class="metric-label">RMS AC Voltage</div>
             </div>
+
+            <!-- Current Card -->
             <div class="metric-card">
-                <div class="metric-icon">〜</div>
-                <div>
+                <div class="metric-top">
+                    <div class="metric-icon-badge" style="color: #10b981;">〜</div>
+                    <span class="metric-trend">1Hz Sampled</span>
+                </div>
+                <div class="metric-value-box">
                     <span class="metric-value" id="currentVal">0.00</span>
                     <span class="metric-unit">A</span>
                 </div>
-                <div class="metric-label">Current</div>
+                <div class="metric-label">Average Load Current</div>
             </div>
+
+            <!-- Active Power Card -->
             <div class="metric-card">
-                <div class="metric-icon">💡</div>
-                <div>
-                    <span class="metric-value" id="powerVal">0.00</span>
+                <div class="metric-top">
+                    <div class="metric-icon-badge" style="color: #f59e0b;">💡</div>
+                    <span class="metric-trend">Real-time</span>
+                </div>
+                <div class="metric-value-box">
+                    <span class="metric-value" id="powerVal">0.0</span>
                     <span class="metric-unit">W</span>
                 </div>
-                <div class="metric-label">Power</div>
+                <div class="metric-label">Active Power Consumption</div>
             </div>
+
+            <!-- Estimated Monthly Bill Card -->
             <div class="metric-card">
-                <div class="metric-icon">💰</div>
-                <div>
-                    <span class="metric-value" id="billVal">0.00</span>
+                <div class="metric-top">
+                    <div class="metric-icon-badge" style="color: #8b5cf6;">💰</div>
+                    <span class="metric-trend">Projected</span>
+                </div>
+                <div class="metric-value-box">
+                    <span class="metric-value" id="billVal">0</span>
                     <span class="metric-unit">₹</span>
                 </div>
-                <div class="metric-label">Est. Bill</div>
+                <div class="metric-label">Est. Monthly Bill (30-Day)</div>
+            </div>
+        </section>
+
+        <!-- Main Content Grid -->
+        <div class="content-grid">
+            <!-- Real-time Power Chart Panel -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="section-title">
+                        <span>📊</span> Power Consumption Telemetry
+                    </div>
+                    <span class="section-badge">Recent 20 Windows</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="powerChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Anomaly Score Gauge Panel -->
+            <div class="panel score-panel">
+                <div>
+                    <div class="panel-header">
+                        <div class="section-title">
+                            <span>🧠</span> ML Anomaly Confidence
+                        </div>
+                        <span class="section-badge">Isolation Forest</span>
+                    </div>
+
+                    <div class="score-display-card">
+                        <div class="score-caption">Isolation Score</div>
+                        <div class="score-value" id="scoreValue">0.0000</div>
+                    </div>
+
+                    <div class="score-bar-wrapper">
+                        <div class="score-bar-labels">
+                            <span>High Anomaly (-0.5)</span>
+                            <span>Normal (+0.5)</span>
+                        </div>
+                        <div class="score-bar-container">
+                            <div class="threshold-marker" title="Anomaly Threshold Boundary (0.08)"></div>
+                            <div class="score-bar" id="scoreBar" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="score-info-box">
+                    <span class="score-info-icon">ℹ️</span>
+                    <div>
+                        <strong>Threshold Notice:</strong> Anomaly score values <strong>below 0.08</strong> indicate irregular electrical consumption or hardware fault state.
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- Graph Section -->
-        <div class="graph-section">
-            <div class="section-title">Power Consumption History</div>
-            <div class="chart-container">
-                <canvas id="powerChart"></canvas>
+        <!-- Telemetry History Stream Panel -->
+        <section class="panel history-section">
+            <div class="panel-header">
+                <div class="section-title">
+                    <span>📜</span> Recent Telemetry Event Stream
+                </div>
+                <span class="section-badge" id="historyCountTag">0 Events Logged</span>
             </div>
-        </div>
-
-        <!-- Anomaly Score Section -->
-        <div class="score-section">
-            <div class="score-label">Anomaly Score</div>
-            <div class="score-bar-container">
-                <div class="score-bar" id="scoreBar" style="width: 0%;"></div>
+            <div class="table-responsive">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Device ID</th>
+                            <th>Voltage</th>
+                            <th>Current</th>
+                            <th>Power</th>
+                            <th>Score</th>
+                            <th>Health State</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                Waiting for incoming telemetry frames...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
-            <div class="score-value" id="scoreValue">0.0000</div>
-            <div class="score-note">Score below 0.08 indicates anomaly</div>
-        </div>
+        </section>
     </main>
 
     <!-- Footer -->
     <footer class="footer">
-        PowerTrace &copy; 2026 | Live Monitoring System
+        <div>
+            <strong>PowerTrace</strong> &copy; 2026 | Production Anomaly Detection System
+        </div>
+        <div>
+            Engineered with <span style="color: #ef4444;">❤️</span> for IoT Edge Reliability
+        </div>
     </footer>
 
+    <!-- Frontend Scripting -->
     <script>
-        // ===== PART 1: THEME TOGGLE =====
+        // ==========================================
+        // PART 1: THEME MANAGEMENT
+        // ==========================================
         const themeToggle = document.getElementById('themeToggle');
 
         function applyTheme(theme) {
@@ -447,7 +890,7 @@
             } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
                 applyTheme('dark');
             } else {
-                applyTheme('light');
+                applyTheme('dark'); // Default to sleek dark mode
             }
         }
 
@@ -461,11 +904,21 @@
 
         initTheme();
 
-        // ===== PART 2: CHART INITIALIZATION =====
+        // ==========================================
+        // PART 2: CHART.JS INITIALIZATION
+        // ==========================================
         const ctx = document.getElementById('powerChart').getContext('2d');
 
         function getThemeColor(varName) {
             return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+        }
+
+        // Create gradient fill helper
+        function createGradient(colorStops) {
+            const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+            gradient.addColorStop(0, colorStops[0]);
+            gradient.addColorStop(1, colorStops[1]);
+            return gradient;
         }
 
         let powerChart = new Chart(ctx, {
@@ -473,28 +926,42 @@
             data: {
                 labels: [],
                 datasets: [{
-                    label: 'Power (W)',
+                    label: 'Active Power (W)',
                     data: [],
-                    borderColor: '#22c55e',
-                    backgroundColor: 'rgba(34,197,94,0.15)',
-                    borderWidth: 2,
-                    tension: 0.4,
+                    borderColor: '#10b981',
+                    backgroundColor: createGradient(['rgba(16, 185, 129, 0.25)', 'rgba(16, 185, 129, 0.0)']),
+                    borderWidth: 2.5,
+                    tension: 0.35,
                     fill: true,
                     pointRadius: 4,
-                    pointHoverRadius: 6
+                    pointHoverRadius: 7,
+                    pointBackgroundColor: '#10b981',
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 1.5
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    intersect: false,
+                    mode: 'index'
+                },
                 plugins: {
                     legend: {
                         display: false
                     },
                     tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        titleFont: { family: 'Plus Jakarta Sans', size: 13, weight: '700' },
+                        bodyFont: { family: 'JetBrains Mono', size: 12 },
+                        padding: 12,
+                        cornerRadius: 10,
+                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        borderWidth: 1,
                         callbacks: {
                             label: function(context) {
-                                return context.parsed.y + ' W';
+                                return ' Power: ' + context.parsed.y.toFixed(1) + ' W';
                             }
                         }
                     }
@@ -502,30 +969,38 @@
                 scales: {
                     x: {
                         grid: {
-                            color: 'rgba(0,0,0,0.05)'
+                            color: 'rgba(148, 163, 184, 0.08)',
+                            drawBorder: false
                         },
                         ticks: {
-                            color: getThemeColor('--text-muted')
+                            color: getThemeColor('--text-muted'),
+                            font: { family: 'JetBrains Mono', size: 11 }
                         }
                     },
                     y: {
                         grid: {
-                            color: 'rgba(0,0,0,0.05)'
+                            color: 'rgba(148, 163, 184, 0.08)',
+                            drawBorder: false
                         },
                         ticks: {
-                            color: getThemeColor('--text-muted')
+                            color: getThemeColor('--text-muted'),
+                            font: { family: 'JetBrains Mono', size: 11 }
                         },
                         beginAtZero: true,
                         title: {
                             display: true,
-                            text: 'Power (W)'
+                            text: 'Power (Watts)',
+                            color: getThemeColor('--text-muted'),
+                            font: { family: 'Plus Jakarta Sans', size: 12, weight: '600' }
                         }
                     }
                 }
             }
         });
 
-        // ===== PART 3: UPDATE STATUS BANNER =====
+        // ==========================================
+        // PART 3: UPDATE STATUS HERO BANNER
+        // ==========================================
         const statusBanner = document.getElementById('statusBanner');
         const statusIcon = document.getElementById('statusIcon');
         const statusText = document.getElementById('statusText');
@@ -536,31 +1011,29 @@
 
             if (status === 'NORMAL') {
                 statusBanner.classList.add('status-normal');
-                statusIcon.textContent = '✓';
-                statusText.textContent = 'System Normal';
-                statusText.style.color = '#22c55e';
+                statusIcon.textContent = '✅';
+                statusText.textContent = 'SYSTEM OPERATIONAL';
             } else if (status === 'ANOMALY') {
                 statusBanner.classList.add('status-anomaly');
                 statusIcon.textContent = '⚠️';
-                statusText.textContent = 'Anomaly Detected';
-                statusText.style.color = '#ef4444';
+                statusText.textContent = 'ANOMALY DETECTED';
             } else if (status === 'CRITICAL') {
                 statusBanner.classList.add('status-critical');
                 statusIcon.textContent = '🚨';
-                statusText.textContent = 'Critical Alert';
-                statusText.style.color = '#f59e0b';
+                statusText.textContent = 'CRITICAL FAULT ALERT';
             } else {
                 statusIcon.textContent = '❓';
-                statusText.textContent = 'Waiting for Data';
-                statusText.style.color = '';
+                statusText.textContent = 'WAITING FOR DATA';
             }
 
-            const timeStr = timestamp ? timestamp.slice(11, 19) : '--:--:--';
-            const device = deviceId || 'unknown';
-            statusSub.textContent = `Device: ${device} | Last update: ${timeStr}`;
+            const timeStr = timestamp && timestamp !== 'none' ? timestamp.slice(11, 19) : '--:--:--';
+            const device = (deviceId && deviceId !== 'none') ? deviceId : 'none';
+            statusSub.textContent = `Target Device: ${device} | Last Telemetry Update: ${timeStr} UTC`;
         }
 
-        // ===== PART 4: UPDATE METRIC CARDS =====
+        // ==========================================
+        // PART 4: UPDATE METRIC CARDS
+        // ==========================================
         const voltageVal = document.getElementById('voltageVal');
         const currentVal = document.getElementById('currentVal');
         const powerVal = document.getElementById('powerVal');
@@ -576,10 +1049,12 @@
             powerVal.textContent = power.toFixed(1);
 
             const bill = (power / 1000) * 24 * 30 * 6;
-            billVal.textContent = Math.round(bill);
+            billVal.textContent = Math.round(bill).toLocaleString();
         }
 
-        // ===== PART 5: UPDATE ANOMALY SCORE BAR =====
+        // ==========================================
+        // PART 5: UPDATE ANOMALY SCORE GAUGE
+        // ==========================================
         const scoreBar = document.getElementById('scoreBar');
         const scoreValue = document.getElementById('scoreValue');
 
@@ -593,15 +1068,20 @@
             scoreBar.style.width = percentage + '%';
 
             if (s >= 0.08) {
-                scoreBar.style.background = '#22c55e';
+                scoreBar.style.background = 'linear-gradient(90deg, #10b981, #059669)';
+                scoreBar.style.boxShadow = '0 0 12px rgba(16, 185, 129, 0.4)';
             } else if (s >= 0.04) {
-                scoreBar.style.background = '#eab308';
+                scoreBar.style.background = 'linear-gradient(90deg, #f59e0b, #d97706)';
+                scoreBar.style.boxShadow = '0 0 12px rgba(245, 158, 11, 0.4)';
             } else {
-                scoreBar.style.background = '#ef4444';
+                scoreBar.style.background = 'linear-gradient(90deg, #ef4444, #dc2626)';
+                scoreBar.style.boxShadow = '0 0 12px rgba(239, 68, 68, 0.4)';
             }
         }
 
-        // ===== PART 6: UPDATE CHART =====
+        // ==========================================
+        // PART 6: UPDATE CHART DATA
+        // ==========================================
         function updateChart(history) {
             if (!history || history.length === 0) return;
 
@@ -615,35 +1095,114 @@
             const latestStatus = latest ? latest.status : 'UNKNOWN';
 
             if (latestStatus === 'NORMAL') {
-                powerChart.data.datasets[0].borderColor = '#22c55e';
-                powerChart.data.datasets[0].backgroundColor = 'rgba(34,197,94,0.15)';
+                powerChart.data.datasets[0].borderColor = '#10b981';
+                powerChart.data.datasets[0].pointBackgroundColor = '#10b981';
+                powerChart.data.datasets[0].backgroundColor = createGradient(['rgba(16, 185, 129, 0.25)', 'rgba(16, 185, 129, 0.0)']);
             } else if (latestStatus === 'ANOMALY') {
                 powerChart.data.datasets[0].borderColor = '#ef4444';
-                powerChart.data.datasets[0].backgroundColor = 'rgba(239,68,68,0.15)';
+                powerChart.data.datasets[0].pointBackgroundColor = '#ef4444';
+                powerChart.data.datasets[0].backgroundColor = createGradient(['rgba(239, 68, 68, 0.25)', 'rgba(239, 68, 68, 0.0)']);
             } else if (latestStatus === 'CRITICAL') {
                 powerChart.data.datasets[0].borderColor = '#f59e0b';
-                powerChart.data.datasets[0].backgroundColor = 'rgba(245,158,11,0.15)';
+                powerChart.data.datasets[0].pointBackgroundColor = '#f59e0b';
+                powerChart.data.datasets[0].backgroundColor = createGradient(['rgba(245, 158, 11, 0.25)', 'rgba(245, 158, 11, 0.0)']);
             }
 
             powerChart.update();
         }
 
-        // ===== PART 7: CONNECTION STATUS =====
+        // ==========================================
+        // PART 7: RENDER TELEMETRY HISTORY STREAM TABLE
+        // ==========================================
+        const historyTableBody = document.getElementById('historyTableBody');
+        const historyCountTag = document.getElementById('historyCountTag');
+
+        function renderHistoryTable(history) {
+            if (!history || history.length === 0) {
+                historyCountTag.textContent = '0 Events Logged';
+                historyTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                            Waiting for incoming telemetry frames...
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            historyCountTag.textContent = `${history.length} Recent Events`;
+
+            const rows = [...history].reverse().map(item => {
+                const time = item.timestamp ? item.timestamp.replace('T', ' ').slice(0, 19) : '--';
+                const status = item.status || 'UNKNOWN';
+                const current = (item.current_A ?? 0).toFixed(2);
+                const voltage = (item.voltage_V ?? 0).toFixed(1);
+                const power = (item.power_W ?? 0).toFixed(1);
+                const score = (item.anomaly_score ?? 0).toFixed(4);
+                const device = item.device_id || 'esp32_node';
+
+                let pillClass = 'pill-normal';
+                if (status === 'ANOMALY') pillClass = 'pill-anomaly';
+                if (status === 'CRITICAL') pillClass = 'pill-critical';
+
+                return `
+                    <tr>
+                        <td>${time}</td>
+                        <td>${device}</td>
+                        <td>${voltage} V</td>
+                        <td>${current} A</td>
+                        <td>${power} W</td>
+                        <td>${score}</td>
+                        <td><span class="pill-status ${pillClass}">${status}</span></td>
+                    </tr>
+                `;
+            }).join('');
+
+            historyTableBody.innerHTML = rows;
+        }
+
+        // ==========================================
+        // PART 8: CONNECTION STATUS MANAGEMENT
+        // ==========================================
         const connDot = document.getElementById('connDot');
         const connText = document.getElementById('connText');
         let failCount = 0;
 
-        function setConnected(isConnected) {
-            if (isConnected) {
-                connDot.style.background = '#22c55e';
-                connText.textContent = 'Connected';
-            } else {
+        function setConnectionStatus(apiState, deviceId, timestamp, status) {
+            if (apiState === 'OFFLINE') {
                 connDot.style.background = '#ef4444';
-                connText.textContent = 'Connection lost — retrying...';
+                connDot.style.boxShadow = '0 0 10px #ef4444';
+                connDot.classList.remove('pulse');
+                connText.textContent = 'API Offline — Retrying...';
+                return;
+            }
+
+            // Check if genuine hardware device telemetry has been received
+            const hasDeviceTelemetry = Boolean(
+                deviceId && 
+                deviceId !== 'none' && 
+                timestamp && 
+                timestamp !== 'none' && 
+                status && 
+                status !== 'UNKNOWN'
+            );
+
+            if (hasDeviceTelemetry) {
+                connDot.style.background = '#10b981';
+                connDot.style.boxShadow = '0 0 10px #10b981';
+                connDot.classList.add('pulse');
+                connText.textContent = `Device Connected (${deviceId})`;
+            } else {
+                connDot.style.background = '#f59e0b';
+                connDot.style.boxShadow = '0 0 10px #f59e0b';
+                connDot.classList.remove('pulse');
+                connText.textContent = 'Device Disconnected (No Telemetry)';
             }
         }
 
-        // ===== PART 8: MAIN FETCH FUNCTION =====
+        // ==========================================
+        // PART 9: MAIN FETCH DISPATCHER
+        // ==========================================
         async function fetchData() {
             try {
                 const [statusRes, historyRes] = await Promise.all([
@@ -658,26 +1217,30 @@
                 updateMetrics(statusData);
                 updateScoreBar(statusData.anomaly_score);
                 updateChart(historyData.history);
+                renderHistoryTable(historyData.history);
 
                 failCount = 0;
-                setConnected(true);
+                setConnectionStatus('ONLINE', statusData.device_id, statusData.timestamp, statusData.status);
             } catch (error) {
                 failCount++;
                 if (failCount >= 3) {
-                    setConnected(false);
+                    setConnectionStatus('OFFLINE');
                 }
             }
         }
 
-        // ===== PART 9: AUTO REFRESH =====
+        // Initial trigger & 10-second polling schedule
         fetchData();
         setInterval(fetchData, 10000);
 
-        // ===== PART 10: CHART THEME UPDATE ON TOGGLE =====
+        // ==========================================
+        // PART 10: CHART THEME UPDATE ON TOGGLE
+        // ==========================================
         function updateChartTheme() {
             const textMuted = getThemeColor('--text-muted');
             powerChart.options.scales.x.ticks.color = textMuted;
             powerChart.options.scales.y.ticks.color = textMuted;
+            powerChart.options.scales.y.title.color = textMuted;
             powerChart.update();
         }
     </script>
